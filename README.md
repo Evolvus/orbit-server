@@ -142,6 +142,7 @@ docker compose -f docker-compose.orbit.yml --env-file .env.orbit down
 
 ### DNS and firewall requirements
 - `ORBIT_DOMAIN` must resolve to your server public IP.
-- Open inbound ports `80` and `443` for automatic TLS issuance/renewal.
+- Open inbound port `443` (HTTPS).
+- Keep `443` directly reachable for ACME TLS-ALPN certificate validation.
 - For Azure login, register redirect URI:
   - `https://<your-domain>`
