@@ -146,3 +146,55 @@ docker compose -f docker-compose.orbit.yml --env-file .env.orbit down
 - Keep `443` directly reachable for ACME TLS-ALPN certificate validation.
 - For Azure login, register redirect URI:
   - `https://<your-domain>`
+
+### Firewall hardening checklist
+Use only required inbound ports:
+- `443/tcp` from internet (Orbit HTTPS)
+- `22/tcp` from your admin IP only (SSH)
+- Do not expose `4000`, `9000`, `9001`, or `27017` publicly.
+
+Local Linux host with UFW:
+```bash
+# default deny
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+
+# allow SSH only from your IP (replace x.x.x.x)
+sudo ufw allow from x.x.x.x to any port 22 proto tcp
+
+# allow Orbit HTTPS
+sudo ufw allow 443/tcp
+
+# optional: remove broad SSH rule if present
+sudo ufw delete allow 22/tcp || true
+
+sudo ufw enable
+sudo ufw status verbose
+```
+
+AWS (EC2 Security Group):
+- Inbound:
+  - `HTTPS 443` source `0.0.0.0/0` (and `::/0` if IPv6)
+  - `SSH 22` source `<your-admin-ip>/32`
+- No other inbound rules.
+
+Azure (NSG):
+- Inbound allow:
+  - `TCP 443` source `Any`
+  - `TCP 22` source `<your-admin-ip>/32`
+- Keep default deny for all others.
+
+GCP (VPC Firewall):
+- Create allow rules:
+  - `tcp:443` target Orbit VM tags
+  - `tcp:22` source `<your-admin-ip>/32`
+- Remove or disable wide-open SSH rules.
+
+Post-deploy verification:
+```bash
+# from server
+sudo ss -tulpn | rg ':443|:4000|:9000|:9001|:27017'
+
+# from external machine
+nc -zv <your-domain-or-ip> 443
+```
