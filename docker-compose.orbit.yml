@@ -76,15 +76,15 @@ services:
     build:
       context: ../corp-portal
       dockerfile: Dockerfile
-      args:
-        VITE_AZURE_CLIENT_ID: ${VITE_AZURE_CLIENT_ID:-}
-        VITE_AZURE_TENANT_ID: ${VITE_AZURE_TENANT_ID:-common}
-        VITE_AZURE_REDIRECT_URI: ${VITE_AZURE_REDIRECT_URI:-}
     container_name: orbit-portal
     restart: unless-stopped
     depends_on:
       orbit-server:
         condition: service_started
+    environment:
+      VITE_AZURE_CLIENT_ID: ${VITE_AZURE_CLIENT_ID:-}
+      VITE_AZURE_TENANT_ID: ${VITE_AZURE_TENANT_ID:-common}
+      VITE_AZURE_REDIRECT_URI: ${VITE_AZURE_REDIRECT_URI:-}
     expose:
       - "80"
 

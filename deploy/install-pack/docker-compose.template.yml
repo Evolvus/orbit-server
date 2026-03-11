@@ -64,6 +64,10 @@ services:
     restart: unless-stopped
     depends_on:
       - orbit-server
+    environment:
+      VITE_AZURE_CLIENT_ID: ${VITE_AZURE_CLIENT_ID:-}
+      VITE_AZURE_TENANT_ID: ${VITE_AZURE_TENANT_ID:-common}
+      VITE_AZURE_REDIRECT_URI: ${VITE_AZURE_REDIRECT_URI:-}
     expose:
       - "80"
 
@@ -90,4 +94,3 @@ volumes:
   orbit_uploads:
   orbit_caddy_data:
   orbit_caddy_config:
-
