@@ -1,0 +1,93 @@
+services:
+  mongodb:
+    image: mongo:7
+    container_name: orbit-mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_DATABASE: ${MONGO_DB:-evolvus_orbit}
+    volumes:
+      - orbit_mongo_data:/data/db
+
+  minio:
+    image: quay.io/minio/minio:RELEASE.2026-02-27T23-55-50Z
+    container_name: orbit-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    volumes:
+      - orbit_minio_data:/data
+    ports:
+      - "${MINIO_API_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+
+  orbit-server:
+    image: __SERVER_IMAGE__
+    container_name: orbit-server
+    restart: unless-stopped
+    depends_on:
+      - mongodb
+      - minio
+    environment:
+      MONGO_URI: mongodb://mongodb:27017
+      MONGO_DB: ${MONGO_DB:-evolvus_orbit}
+      HOST: 0.0.0.0
+      PORT: 4000
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      JWT_ALGORITHM: HS256
+      JWT_EXPIRES_HOURS: ${JWT_EXPIRES_HOURS:-12}
+      DEFAULT_ACCEPTED_DOMAINS: ${DEFAULT_ACCEPTED_DOMAINS:-evolvus.com,evolvussolutions.com,onmicrosoft.com}
+      ALLOW_ANY_DOMAIN: ${ALLOW_ANY_DOMAIN:-true}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-no-reply@orbit.local}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
+      TEAMS_WEBHOOK_URL: ${TEAMS_WEBHOOK_URL:-}
+      ORBIT_PORTAL_BASE_URL: ${ORBIT_PORTAL_BASE_URL:-https://orbit.example.com}
+      S3_ENDPOINT_URL: http://minio:9000
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-minioadmin}
+      S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      S3_BUCKET: ${S3_BUCKET:-orbit-documents}
+      S3_FORCE_PATH_STYLE: true
+    volumes:
+      - orbit_uploads:/app/uploads
+    expose:
+      - "4000"
+
+  orbit-portal:
+    image: __PORTAL_IMAGE__
+    container_name: orbit-portal
+    restart: unless-stopped
+    depends_on:
+      - orbit-server
+    expose:
+      - "80"
+
+  caddy:
+    image: caddy:2.8-alpine
+    container_name: orbit-caddy
+    restart: unless-stopped
+    depends_on:
+      - orbit-portal
+      - orbit-server
+    ports:
+      - "${CADDY_HTTPS_PORT:-443}:443"
+    environment:
+      ORBIT_DOMAIN: ${ORBIT_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - orbit_caddy_data:/data
+      - orbit_caddy_config:/config
+
+volumes:
+  orbit_mongo_data:
+  orbit_minio_data:
+  orbit_uploads:
+  orbit_caddy_data:
+  orbit_caddy_config:
+

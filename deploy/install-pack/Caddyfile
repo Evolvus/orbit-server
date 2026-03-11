@@ -1,0 +1,17 @@
+{
+  email {$ACME_EMAIL}
+}
+
+{$ORBIT_DOMAIN} {
+  encode gzip zstd
+
+  @api path /api/* /uploads/*
+  handle @api {
+    reverse_proxy orbit-server:4000
+  }
+
+  handle {
+    reverse_proxy orbit-portal:80
+  }
+}
+

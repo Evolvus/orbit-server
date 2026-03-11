@@ -198,3 +198,19 @@ sudo ss -tulpn | rg ':443|:4000|:9000|:9001|:27017'
 # from external machine
 nc -zv <your-domain-or-ip> 443
 ```
+
+## GitHub Actions Release Pipeline
+This repo includes:
+- `.github/workflows/release-image-and-install-pack.yml`
+
+On tag push (for example `v1.0.0`) it:
+1. Builds/pushes `ghcr.io/<owner>/orbit-server:v1.0.0`
+2. Generates `orbit-install-pack-v1.0.0.zip`
+3. Attaches the install pack to GitHub Release assets
+
+Install pack uses prebuilt images (no source required for testers) and includes:
+- `docker-compose.yml`
+- `install.sh` / `uninstall.sh`
+- `.env.example`
+- `Caddyfile`
+- `README.txt`

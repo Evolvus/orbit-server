@@ -1,0 +1,102 @@
+name: Release Server Image And Install Pack
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Image tag override (optional)"
+        required: false
+        type: string
+      portal_image:
+        description: "Portal image override (optional, full ref)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set release metadata
+        id: meta
+        shell: bash
+        run: |
+          OWNER="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          TAG_INPUT="${{ github.event.inputs.image_tag }}"
+          if [[ -n "$TAG_INPUT" ]]; then
+            TAG="$TAG_INPUT"
+          elif [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="sha-${GITHUB_SHA::12}"
+          fi
+          SERVER_IMAGE="ghcr.io/${OWNER}/orbit-server:${TAG}"
+          PORTAL_OVERRIDE="${{ github.event.inputs.portal_image }}"
+          if [[ -n "$PORTAL_OVERRIDE" ]]; then
+            PORTAL_IMAGE="$PORTAL_OVERRIDE"
+          else
+            PORTAL_IMAGE="ghcr.io/${OWNER}/orbit-portal:${TAG}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "owner=$OWNER" >> "$GITHUB_OUTPUT"
+          echo "server_image=$SERVER_IMAGE" >> "$GITHUB_OUTPUT"
+          echo "portal_image=$PORTAL_IMAGE" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push server image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.server_image }}
+            ghcr.io/${{ steps.meta.outputs.owner }}/orbit-server:sha-${{ github.sha }}
+
+      - name: Create install pack
+        shell: bash
+        run: |
+          mkdir -p dist/install-pack
+          sed \
+            -e "s|__SERVER_IMAGE__|${{ steps.meta.outputs.server_image }}|g" \
+            -e "s|__PORTAL_IMAGE__|${{ steps.meta.outputs.portal_image }}|g" \
+            deploy/install-pack/docker-compose.template.yml > dist/install-pack/docker-compose.yml
+          cp deploy/install-pack/.env.example dist/install-pack/.env.example
+          cp deploy/install-pack/Caddyfile dist/install-pack/Caddyfile
+          cp deploy/install-pack/install.sh dist/install-pack/install.sh
+          cp deploy/install-pack/uninstall.sh dist/install-pack/uninstall.sh
+          cp deploy/install-pack/README.txt dist/install-pack/README.txt
+          chmod +x dist/install-pack/install.sh dist/install-pack/uninstall.sh
+          cd dist
+          zip -r "orbit-install-pack-${{ steps.meta.outputs.tag }}.zip" install-pack
+
+      - name: Upload install pack artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: orbit-install-pack-${{ steps.meta.outputs.tag }}
+          path: dist/orbit-install-pack-${{ steps.meta.outputs.tag }}.zip
+
+      - name: Publish GitHub release asset
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/orbit-install-pack-${{ steps.meta.outputs.tag }}.zip
+          generate_release_notes: true
