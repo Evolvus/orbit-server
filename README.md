@@ -111,29 +111,25 @@ scripts/stop_minio_local.sh
 ## API Notes
 All APIs are exposed under `/api`. The frontend expects this server on port `4000` during development.
 
-## One-Click Docker Deployment (Portal + Server + MongoDB + MinIO)
+## One-Click Docker Deployment (Portal + Server + MongoDB + MinIO + HTTPS)
 Use this when you want the full Orbit stack on a server with one command.
 
 Prerequisite folder layout:
 - `../corp-portal` must exist next to `orbit-server` (same parent folder).
 
-1. Copy env template:
-```bash
-cp .env.orbit.example .env.orbit
-```
-
-2. Update required values:
-- `JWT_SECRET`
-- `VITE_AZURE_CLIENT_ID` and tenant settings
-- `ORBIT_PORTAL_BASE_URL`
-
-3. Start all services:
+1. Run installer:
 ```bash
 ./scripts/install-orbit-stack.sh
 ```
 
+Installer behavior:
+- Prompts configuration questions (domain, TLS email, Azure IDs, JWT, SMTP, Teams, MinIO, etc.)
+- Writes/updates `.env.orbit`
+- Builds and starts the full stack
+
 This starts:
-- `orbit-portal` (Nginx serving frontend) on `ORBIT_PORTAL_PORT` (default `80`)
+- `caddy` (automatic TLS with Let's Encrypt)
+- `orbit-portal` (Nginx serving frontend, internal only)
 - `orbit-server` (FastAPI)
 - `mongodb`
 - `minio`
@@ -143,3 +139,9 @@ Manual commands:
 docker compose -f docker-compose.orbit.yml --env-file .env.orbit up -d --build
 docker compose -f docker-compose.orbit.yml --env-file .env.orbit down
 ```
+
+### DNS and firewall requirements
+- `ORBIT_DOMAIN` must resolve to your server public IP.
+- Open inbound ports `80` and `443` for automatic TLS issuance/renewal.
+- For Azure login, register redirect URI:
+  - `https://<your-domain>`

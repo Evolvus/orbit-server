@@ -85,11 +85,32 @@ services:
     depends_on:
       orbit-server:
         condition: service_started
+    expose:
+      - "80"
+
+  caddy:
+    image: caddy:2.8-alpine
+    container_name: orbit-caddy
+    restart: unless-stopped
+    depends_on:
+      orbit-portal:
+        condition: service_started
+      orbit-server:
+        condition: service_started
     ports:
-      - "${ORBIT_PORTAL_PORT:-80}:80"
+      - "${CADDY_HTTP_PORT:-80}:80"
+      - "${CADDY_HTTPS_PORT:-443}:443"
+    environment:
+      ORBIT_DOMAIN: ${ORBIT_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - orbit_caddy_data:/data
+      - orbit_caddy_config:/config
 
 volumes:
   orbit_mongo_data:
   orbit_minio_data:
   orbit_uploads:
-
+  orbit_caddy_data:
+  orbit_caddy_config:
