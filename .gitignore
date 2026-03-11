@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.pytest_cache/
+.mypy_cache/
+
+# Virtual env
+.venv/
+venv/
+
+# Env files
+.env
+
+# Local runtime data
+uploads/
+.minio-data/
+.minio.log
+.minio.pid
+
+# OS/editor
+.DS_Store
+.idea/
+.vscode/
+
