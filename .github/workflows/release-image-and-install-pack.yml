@@ -58,14 +58,25 @@ jobs:
         run: |
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
 
+      - name: Enable multi-arch builders
+        shell: bash
+        run: |
+          docker run --privileged --rm tonistiigi/binfmt --install all
+          docker buildx create --name orbit-builder --driver docker-container --use
+          docker buildx inspect --bootstrap
+
       - name: Build and push server image
         shell: bash
         run: |
           IMAGE="${{ steps.meta.outputs.server_image }}"
           SHA_IMAGE="ghcr.io/${{ steps.meta.outputs.owner }}/orbit-server:sha-${GITHUB_SHA}"
-          docker build -f Dockerfile -t "${IMAGE}" -t "${SHA_IMAGE}" .
-          docker push "${IMAGE}"
-          docker push "${SHA_IMAGE}"
+          docker buildx build \
+            --platform linux/amd64,linux/arm64 \
+            -f Dockerfile \
+            -t "${IMAGE}" \
+            -t "${SHA_IMAGE}" \
+            --push \
+            .
 
       - name: Create install pack
         shell: bash
