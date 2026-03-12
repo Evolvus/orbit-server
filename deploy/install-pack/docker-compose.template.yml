@@ -9,7 +9,7 @@ services:
       - orbit_mongo_data:/data/db
 
   minio:
-    image: quay.io/minio/minio:RELEASE.2026-02-27T23-55-50Z
+    image: quay.io/minio/minio:latest
     container_name: orbit-minio
     restart: unless-stopped
     command: server /data --console-address ":9001"
