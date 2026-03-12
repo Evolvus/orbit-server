@@ -51,25 +51,21 @@ jobs:
           echo "server_image=$SERVER_IMAGE" >> "$GITHUB_OUTPUT"
           echo "portal_image=$PORTAL_IMAGE" >> "$GITHUB_OUTPUT"
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Login to GHCR
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Docker login to GHCR
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
 
       - name: Build and push server image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: ./Dockerfile
-          push: true
-          tags: |
-            ${{ steps.meta.outputs.server_image }}
-            ghcr.io/${{ steps.meta.outputs.owner }}/orbit-server:sha-${{ github.sha }}
+        shell: bash
+        run: |
+          IMAGE="${{ steps.meta.outputs.server_image }}"
+          SHA_IMAGE="ghcr.io/${{ steps.meta.outputs.owner }}/orbit-server:sha-${GITHUB_SHA}"
+          docker build -f Dockerfile -t "${IMAGE}" -t "${SHA_IMAGE}" .
+          docker push "${IMAGE}"
+          docker push "${SHA_IMAGE}"
 
       - name: Create install pack
         shell: bash
@@ -96,7 +92,14 @@ jobs:
 
       - name: Publish GitHub release asset
         if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: dist/orbit-install-pack-${{ steps.meta.outputs.tag }}.zip
-          generate_release_notes: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          FILE="dist/orbit-install-pack-${{ steps.meta.outputs.tag }}.zip"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$FILE" --clobber
+          else
+            gh release create "$TAG" "$FILE" --generate-notes
+          fi
