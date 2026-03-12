@@ -4,6 +4,18 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="$ROOT_DIR/.env"
 
+if ! command -v docker >/dev/null 2>&1; then
+  echo "Docker is not installed or not in PATH."
+  echo "Install Docker Desktop and try again."
+  exit 1
+fi
+
+if ! docker info >/dev/null 2>&1; then
+  echo "Docker daemon is not running."
+  echo "Start Docker Desktop, wait until it is ready, then run this script again."
+  exit 1
+fi
+
 prompt() {
   local var_name="$1"
   local label="$2"
@@ -113,4 +125,3 @@ echo
 echo "Orbit started."
 echo "Portal: https://$(grep '^ORBIT_DOMAIN=' "$ENV_FILE" | cut -d '=' -f2)"
 echo "MinIO Console: http://localhost:$(grep '^MINIO_CONSOLE_PORT=' "$ENV_FILE" | cut -d '=' -f2)"
-

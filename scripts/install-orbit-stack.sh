@@ -4,6 +4,18 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="$ROOT_DIR/.env.orbit"
 
+if ! command -v docker >/dev/null 2>&1; then
+  echo "Docker is not installed or not in PATH."
+  echo "Install Docker Desktop and try again."
+  exit 1
+fi
+
+if ! docker info >/dev/null 2>&1; then
+  echo "Docker daemon is not running."
+  echo "Start Docker Desktop, wait until it is ready, then run this script again."
+  exit 1
+fi
+
 if [[ ! -f "$ENV_FILE" ]]; then
   "$ROOT_DIR/scripts/configure-orbit-stack.sh"
 else
