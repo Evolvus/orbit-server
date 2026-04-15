@@ -3,6 +3,6 @@ uvicorn[standard]==0.35.0
 pymongo==4.10.1
 python-dotenv==1.0.1
 PyJWT==2.10.1
-python-multipart==0.0.20
+python-multipart==0.0.26
 boto3==1.40.20
 pypdf==6.1.0
